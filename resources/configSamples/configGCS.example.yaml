@@ -1,2 +1,3 @@
 bucket: gs://my-bucket
 key_template: "{{.StreamName}}/{{.Year}}/{{.Month}}/{{.Day}}/{{.Hour}}/{{.Minute}}/{{.StreamName}}.jsonl"
+output_format: jsonl

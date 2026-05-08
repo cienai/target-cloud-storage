@@ -3,7 +3,7 @@
 !*.example.*
 
 # Binaries for programs and plugins
-target-jsonl-blob
+target-cloud-storage
 *.exe
 *.exe~
 *.dll

@@ -32,13 +32,13 @@ type Target struct {
 }
 
 func handleNewStream(
-	message RecordMessage,
+	message *RecordMessage,
 	ctx context.Context,
 	config Config,
 	bucket *blob.Bucket,
 	streams map[string]StreamInfo,
-	writers map[string]*blob.Writer,
-) {
+	writers map[string]streamWriter,
+) error {
 	if message.TimeExtracted.IsZero() {
 		message.TimeExtracted = time.Now()
 	}
@@ -55,14 +55,15 @@ func handleNewStream(
 
 	objectKey, err := FillKeyTemplate(config.KeyTemplate, streams[message.Stream])
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
-	w, err := bucket.NewWriter(ctx, objectKey, nil)
+	w, err := newStreamWriter(ctx, bucket, objectKey, config.OutputFormat)
 	if err != nil {
-		log.Fatalf("Unable to write to bucket, %v", err)
+		return fmt.Errorf("unable to write to bucket: %w", err)
 	}
 	writers[message.Stream] = w
+	return nil
 }
 
 func processLine(
@@ -71,51 +72,54 @@ func processLine(
 	config Config,
 	bucket *blob.Bucket,
 	streams map[string]StreamInfo,
-	writers map[string]*blob.Writer,
-) {
+	writers map[string]streamWriter,
+) error {
 	var message Message
 	if err := json.Unmarshal(line, &message); err != nil {
-		panic(err)
+		return err
 	}
 
 	switch message.Type {
 	case "RECORD":
 		var recordMessage RecordMessage
 		if err := json.Unmarshal(line, &recordMessage); err != nil {
-			panic(err)
+			return err
 		}
 
 		_, ok := streams[recordMessage.Stream]
 		if !ok {
-			handleNewStream(recordMessage, ctx, config, bucket, streams, writers)
+			if err := handleNewStream(&recordMessage, ctx, config, bucket, streams, writers); err != nil {
+				return err
+			}
 		}
 
 		w := writers[recordMessage.Stream]
-		_, writeErr := fmt.Fprintln(w, string(recordMessage.Record))
-		if writeErr != nil {
-			log.Fatal(writeErr)
+		if err := w.WriteRecord(recordMessage); err != nil {
+			return err
 		}
 	case "SCHEMA":
 		var schemaMessage SchemaMessage
 		if err := json.Unmarshal(line, &schemaMessage); err != nil {
-			panic(err)
+			return err
 		}
 		log.Println("SCHEMA not implemented")
 	case "STATE":
 		var stateMessage StateMessage
 		if err := json.Unmarshal(line, &stateMessage); err != nil {
-			panic(err)
+			return err
 		}
 		fmt.Println(string(stateMessage.Value))
 	default:
 		log.Printf("Unknown message type %s", message.Type)
 	}
+
+	return nil
 }
 
 func (t Target) ProcessLines(r io.Reader) {
 	scanner := bufio.NewScanner(r)
 	streams := make(map[string]StreamInfo)
-	writers := make(map[string]*blob.Writer)
+	writers := make(map[string]streamWriter)
 
 	ctx := context.Background()
 	bucket, err := blob.OpenBucket(ctx, t.Config.Bucket)
@@ -125,12 +129,17 @@ func (t Target) ProcessLines(r io.Reader) {
 	defer bucket.Close()
 
 	for scanner.Scan() {
-		processLine(scanner.Bytes(), ctx, t.Config, bucket, streams, writers)
+		if err := processLine(scanner.Bytes(), ctx, t.Config, bucket, streams, writers); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		log.Fatal(err)
 	}
 
 	for _, writer := range writers {
-		closeErr := writer.Close()
-		if closeErr != nil {
+		if closeErr := writer.Close(); closeErr != nil {
 			log.Fatal(closeErr)
 		}
 	}

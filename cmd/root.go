@@ -21,8 +21,8 @@ import (
 	"log"
 	"os"
 
+	"github.com/cienai/target-cloud-storage/target"
 	"github.com/spf13/cobra"
-	"meltano.com/target-jsonl-blob/target"
 
 	_ "gocloud.dev/blob/azureblob"
 	_ "gocloud.dev/blob/fileblob"
@@ -37,8 +37,8 @@ var (
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "target-jsonl-blob",
-	Short: "JSONLines Singer target for blob storages",
+	Use:   "target-cloud-storage",
+	Short: "Singer target for cloud storage outputs",
 	Run:   func(cmd *cobra.Command, args []string) {},
 }
 

@@ -18,7 +18,15 @@ jobs:
       with:
         fetch-depth: 0
 
-    - run: git fetch --force --tags
+    - name: Fetch main branch
+      run: git fetch --force origin main:refs/remotes/origin/main
+
+    - name: Verify tag is on main
+      run: |
+        if ! git merge-base --is-ancestor HEAD origin/main; then
+          echo "Release tags must point to commits that are on main."
+          exit 1
+        fi
 
     - name: Set up Go
       uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
