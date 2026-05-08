@@ -5,47 +5,41 @@
 class TargetCloudStorage < Formula
   desc "Singer target for local storage, S3, GCS and Azure Blob Storage."
   homepage "https://github.com/cienai/target-cloud-storage"
-  version "0.0.12"
+  version "0.0.14"
   license "Apache-2.0"
 
   on_macos do
-    on_intel do
-      url "https://github.com/cienai/target-cloud-storage/releases/download/v0.0.12/target-cloud-storage_0.0.12_darwin_amd64.tar.gz"
-      sha256 "1a67e893a1096e6b0cb01ffbb3bf44f2ea4611dc811e361a5d4fcbe14c6773ea"
+    if Hardware::CPU.intel?
+      url "https://github.com/cienai/target-cloud-storage/releases/download/v0.0.14/target-cloud-storage_0.0.14_darwin_amd64.tar.gz"
+      sha256 "a1c624a29024916e806745580d0f3b57caa8ad325f8eb64858db3c91139e3d77"
 
-      def install
+      define_method(:install) do
         bin.install "target-cloud-storage"
       end
     end
-    on_arm do
-      url "https://github.com/cienai/target-cloud-storage/releases/download/v0.0.12/target-cloud-storage_0.0.12_darwin_arm64.tar.gz"
-      sha256 "16146c11c3528ba4bd3fa13cf7b2f7809f069b1cd4f53e4f5ac57fff01a6e821"
+    if Hardware::CPU.arm?
+      url "https://github.com/cienai/target-cloud-storage/releases/download/v0.0.14/target-cloud-storage_0.0.14_darwin_arm64.tar.gz"
+      sha256 "717727ef87d5863db387830fe0c465206ec6f3973903769b9199bdec554fc33b"
 
-      def install
+      define_method(:install) do
         bin.install "target-cloud-storage"
       end
     end
   end
 
   on_linux do
-    on_intel do
-      if Hardware::CPU.is_64_bit?
-        url "https://github.com/cienai/target-cloud-storage/releases/download/v0.0.12/target-cloud-storage_0.0.12_linux_amd64.tar.gz"
-        sha256 "ef711fc37ab9f8ece2b7d9b024632e3b82399b5cf01c458f11f857c59bbfa214"
-
-        def install
-          bin.install "target-cloud-storage"
-        end
+    if Hardware::CPU.intel? && Hardware::CPU.is_64_bit?
+      url "https://github.com/cienai/target-cloud-storage/releases/download/v0.0.14/target-cloud-storage_0.0.14_linux_amd64.tar.gz"
+      sha256 "555f6835495d4360e77d82711e81011db91292d1aa7bfaf3282da257fe919227"
+      define_method(:install) do
+        bin.install "target-cloud-storage"
       end
     end
-    on_arm do
-      if Hardware::CPU.is_64_bit?
-        url "https://github.com/cienai/target-cloud-storage/releases/download/v0.0.12/target-cloud-storage_0.0.12_linux_arm64.tar.gz"
-        sha256 "5cb14a507be1fc88f30ff2272f89a3f1118e9cc66e0df29a1cdcc587371f117a"
-
-        def install
-          bin.install "target-cloud-storage"
-        end
+    if Hardware::CPU.arm? && Hardware::CPU.is_64_bit?
+      url "https://github.com/cienai/target-cloud-storage/releases/download/v0.0.14/target-cloud-storage_0.0.14_linux_arm64.tar.gz"
+      sha256 "5ac8cb12f95f5bc1384c3b749a2b5487bb6b7d56a605680e837b03ccd43c9112"
+      define_method(:install) do
+        bin.install "target-cloud-storage"
       end
     end
   end
