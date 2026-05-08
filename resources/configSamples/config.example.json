@@ -1,4 +1,5 @@
 {
   "bucket": "file://./output/my-bucket",
-  "key_template": "{{.StreamName}}.jsonl"
+  "key_template": "{{.StreamName}}.jsonl",
+  "output_format": "jsonl"
 }

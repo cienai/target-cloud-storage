@@ -18,16 +18,25 @@ package target
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"log"
+	"strings"
 	"text/template"
 	"time"
 
 	"github.com/spf13/viper"
 )
 
+const (
+	OutputFormatJSONL   = "jsonl"
+	OutputFormatJSONGZ  = "json.gz"
+	OutputFormatParquet = "parquet"
+)
+
 type Config struct {
-	Bucket      string `mapstructure:"bucket"`
-	KeyTemplate string `mapstructure:"key_template"`
+	Bucket       string `mapstructure:"bucket"`
+	KeyTemplate  string `mapstructure:"key_template"`
+	OutputFormat string `mapstructure:"output_format"`
 }
 
 type StreamInfo struct {
@@ -41,7 +50,29 @@ type StreamInfo struct {
 	Year             int
 }
 
-const DEFAULT_KEY_TEMPLATE = "{{.StreamName}}.jsonl"
+func DefaultKeyTemplate(outputFormat string) string {
+	switch outputFormat {
+	case OutputFormatJSONGZ:
+		return "{{.StreamName}}.json.gz"
+	case OutputFormatParquet:
+		return "{{.StreamName}}.parquet"
+	default:
+		return "{{.StreamName}}.jsonl"
+	}
+}
+
+func normalizeOutputFormat(outputFormat string) string {
+	return strings.ToLower(strings.TrimSpace(outputFormat))
+}
+
+func validateOutputFormat(outputFormat string) error {
+	switch outputFormat {
+	case OutputFormatJSONL, OutputFormatJSONGZ, OutputFormatParquet:
+		return nil
+	default:
+		return fmt.Errorf("unsupported output_format %q", outputFormat)
+	}
+}
 
 func ReadConfig(file string, c *Config) error {
 	viper.SetConfigFile(file)
@@ -56,12 +87,20 @@ func ReadConfig(file string, c *Config) error {
 		return err
 	}
 
+	c.OutputFormat = normalizeOutputFormat(c.OutputFormat)
+	if c.OutputFormat == "" {
+		c.OutputFormat = OutputFormatJSONL
+	}
+	if err := validateOutputFormat(c.OutputFormat); err != nil {
+		return err
+	}
+
 	if c.Bucket == "" {
 		return errors.New("bucket is required")
 	}
 
 	if c.KeyTemplate == "" {
-		c.KeyTemplate = DEFAULT_KEY_TEMPLATE
+		c.KeyTemplate = DefaultKeyTemplate(c.OutputFormat)
 	}
 
 	return nil

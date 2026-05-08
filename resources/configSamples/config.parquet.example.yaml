@@ -1,0 +1,3 @@
+bucket: file://./output/my-bucket
+key_template: "{{.StreamName}}.parquet"
+output_format: parquet

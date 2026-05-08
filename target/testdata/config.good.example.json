@@ -1,3 +1,4 @@
 {
-  "bucket": "s3://my-bucket"
+  "bucket": "s3://my-bucket",
+  "output_format": "jsonl"
 }

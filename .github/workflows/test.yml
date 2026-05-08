@@ -37,16 +37,30 @@ jobs:
         run: go test ./... -cover
 
   integration-test:
-    name: Integration test - ${{ matrix.fs }}
+    name: Integration test - ${{ matrix.fs }} - ${{ matrix.output_format }}
     strategy:
       matrix:
         include:
           - fs: local
+            output_format: jsonl
             config:
               bucket: file://./output/my-bucket
+              output_format: jsonl
+          - fs: local
+            output_format: json.gz
+            config:
+              bucket: file://./output/my-bucket
+              output_format: json.gz
+          - fs: local
+            output_format: parquet
+            config:
+              bucket: file://./output/my-bucket
+              output_format: parquet
           - fs: s3
+            output_format: jsonl
             config:
               bucket: s3://my-bucket?endpoint=http://127.0.0.1:9000&awssdk=v2&use_path_style=true&disable_https=true
+              output_format: jsonl
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -75,7 +89,7 @@ jobs:
       - name: Build
         run: |
           go build
-          ./target-jsonl-blob --version
+          ./target-cloud-storage --version
 
       - name: Write config
         run: |
@@ -88,4 +102,68 @@ jobs:
           AWS_ACCESS_KEY_ID: minioadmin
           AWS_SECRET_ACCESS_KEY: minioadmin
         run: |
-          ./target-jsonl-blob --config config.json --input resources/data/data.jsonl
+          ./target-cloud-storage --config config.json --input resources/data/data.jsonl
+
+      - name: Verify output
+        run: |
+          set -euo pipefail
+
+          ext="${{ matrix.output_format }}"
+          test_file="output/my-bucket/test.${ext}"
+          test2_file="output/my-bucket/test2.${ext}"
+
+          case "${{ matrix.output_format }}" in
+            jsonl)
+              test "$(wc -l < "$test_file")" -eq 4
+              test "$(wc -l < "$test2_file")" -eq 2
+              grep -Fx '{"id": 1}' "$test_file"
+              grep -Fx '{"name": "A"}' "$test2_file"
+              ;;
+            json.gz)
+              test "$(gzip -dc "$test_file" | wc -l)" -eq 4
+              test "$(gzip -dc "$test2_file" | wc -l)" -eq 2
+              gzip -dc "$test_file" | grep -Fx '{"id": 1}'
+              gzip -dc "$test2_file" | grep -Fx '{"name": "A"}'
+              ;;
+            parquet)
+              cat > check_parquet.go <<'EOF'
+package main
+
+import (
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/parquet-go/parquet-go"
+)
+
+type row struct {
+	Stream        string    `parquet:"stream"`
+	TimeExtracted time.Time `parquet:"time_extracted,timestamp(microsecond)"`
+	Record        string    `parquet:"record"`
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		panic("expected a parquet file path")
+	}
+
+	rows, err := parquet.ReadFile[row](os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(len(rows))
+	if len(rows) == 0 {
+		panic("expected at least one row")
+	}
+}
+EOF
+              test "$(go run ./check_parquet.go "$test_file")" = "4"
+              test "$(go run ./check_parquet.go "$test2_file")" = "2"
+              ;;
+            *)
+              echo "unsupported output_format: ${{ matrix.output_format }}"
+              exit 1
+              ;;
+          esac

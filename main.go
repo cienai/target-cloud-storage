@@ -15,7 +15,7 @@ limitations under the License.
 */
 package main
 
-import "meltano.com/target-jsonl-blob/cmd"
+import "github.com/cienai/target-cloud-storage/cmd"
 
 // goreleaser injected values
 var version = "dev"
