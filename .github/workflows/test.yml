@@ -108,62 +108,24 @@ jobs:
         run: |
           set -euo pipefail
 
-          ext="${{ matrix.output_format }}"
-          test_file="output/my-bucket/test.${ext}"
-          test2_file="output/my-bucket/test2.${ext}"
+          output_dir="output/my-bucket"
+          format="${{ matrix.output_format }}"
+          test_file="$output_dir/test.${format}"
+          test2_file="$output_dir/test2.${format}"
 
-          case "${{ matrix.output_format }}" in
+          case "$format" in
             jsonl)
-              test "$(wc -l < "$test_file")" -eq 4
-              test "$(wc -l < "$test2_file")" -eq 2
-              grep -Fx '{"id": 1}' "$test_file"
-              grep -Fx '{"name": "A"}' "$test2_file"
+              go run ./scripts/verify_jsonl "$test_file" "$test2_file"
               ;;
             json.gz)
-              test "$(gzip -dc "$test_file" | wc -l)" -eq 4
-              test "$(gzip -dc "$test2_file" | wc -l)" -eq 2
-              gzip -dc "$test_file" | grep -Fx '{"id": 1}'
-              gzip -dc "$test2_file" | grep -Fx '{"name": "A"}'
+              go run ./scripts/verify_json_gz "$test_file" "$test2_file"
               ;;
             parquet)
-              cat > check_parquet.go <<'EOF'
-package main
-
-import (
-	"fmt"
-	"os"
-	"time"
-
-	"github.com/parquet-go/parquet-go"
-)
-
-type row struct {
-	Stream        string    `parquet:"stream"`
-	TimeExtracted time.Time `parquet:"time_extracted,timestamp(microsecond)"`
-	Record        string    `parquet:"record"`
-}
-
-func main() {
-	if len(os.Args) != 2 {
-		panic("expected a parquet file path")
-	}
-
-	rows, err := parquet.ReadFile[row](os.Args[1])
-	if err != nil {
-		panic(err)
-	}
-
-	fmt.Println(len(rows))
-	if len(rows) == 0 {
-		panic("expected at least one row")
-	}
-}
-EOF
-              test "$(go run ./check_parquet.go "$test_file")" = "4"
-              test "$(go run ./check_parquet.go "$test2_file")" = "2"
+              test "$(go run ./scripts/check_parquet "$test_file")" = "4"
+              test "$(go run ./scripts/check_parquet "$test2_file")" = "2"
               ;;
             *)
-              echo "unsupported output_format: ${{ matrix.output_format }}"
+              echo "unsupported output_format: $format"
               exit 1
               ;;
           esac
